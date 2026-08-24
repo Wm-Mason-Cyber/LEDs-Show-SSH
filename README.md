@@ -40,49 +40,54 @@ Run these commands as administrator (sudo) to set it up:
 ## Step 2: Update Your Account Creation Script
 This final version of the script creates the student, assigns them to the hardware groups, and drops a un-editable shortcut link directly into their new home directory.
 
-You'll need a file called `students.csv` that contains students' names, one per line:
+You'll need a file called `students.csv` that contains students' names and more info, one per line:
 ```csv
-Cosmo Comet
-Bart Simpson
-Patrick Star
+username,password,first_name,last_name,period,student_id,grade_level
+bsimpson,bartpass,Bart,Simpson,3,767676,11
+spongebob,spongepass,Spondebob,Squarepants,4,123456,12
+patrick,patpass,Patrick,Star,4,456789,11
+sandy,sandypass,Sandy,Cheeks,4,789012,10
+ash33,pikachu,Ash,Ketchum,5,424242,11
+misty,squirtle,Misty,Waters,5,444444,11
+brock,geodude,Brock,Rock,5,222222,11
 ```
 
 The following script will prep the user accounts on the Raspberry Pi. 
 ```bash
 #!/bin/bash
 
-# Clear the file if it already exists, or create a fresh one
+# Clear or initialize log file
 > student_logins.txt
 
-# Add a header for readability
 echo "========================================" >> student_logins.txt
 echo "    STUDENT SSH LOGIN CREDENTIALS       " >> student_logins.txt
 echo "========================================" >> student_logins.txt
 echo "" >> student_logins.txt
 
-# Read the file line by line
-while IFS= read -r fullname; do
-    # Skip empty lines
-    [[ -z "$fullname" ]] && continue
+# Read students.csv using comma delimiter, skipping the header line
+{
+    read -r # Skip CSV header
+    while IFS=',' read -r username password first_name last_name period student_id grade_level; do
+        # Skip empty lines
+        [[ -z "$username" ]] && continue
 
-    # Convert full name to lowercase and remove spaces for the username
-    username=$(echo "$fullname" | tr '[:upper:]' '[:lower:]' | tr -d ' ')
-    password="${username}pass"
+        fullname="$first_name $last_name"
 
-    # 1. Create user and add to hardware groups
-    useradd -m -s /bin/bash -G gpio,i2c,spi -c "$fullname" "$username"
+        # 1. Create user with full name and assign to gpio, i2c, spi groups
+        useradd -m -s /bin/bash -G gpio,i2c,spi -c "$fullname" "$username"
 
-    # 2. Set the simple password
-    echo "$username:$password" | chpasswd
+        # 2. Set password from the CSV file
+        echo "$username:$password" | chpasswd
 
-    # 3. Create the shortcut link to the script
-    ln -s /usr/local/bin/ledctl.py /home/"$username"/ledctl.py
+        # 3. Create shortcut link to ledctl.py in student home directory
+        ln -s /usr/local/bin/ledctl.py /home/"$username"/ledctl.py
 
-    # 4. Save the login details to the text file
-    echo "$fullname -> Username: $username | Password: $password" >> student_logins.txt
+        # 4. Save login details to output log
+        echo "$fullname (Period $period) -> Username: $username | Password: $password" >> student_logins.txt
 
-    echo "Created: $username"
-done < students.csv
+        echo "Created: $username"
+    done
+} < students.csv
 
 echo "" >> student_logins.txt
 echo "Done! All logins saved to student_logins.txt"
