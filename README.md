@@ -26,7 +26,7 @@ Run these commands as administrator (sudo) to set it up:
 
    1. Move the script to the global folder:
 ```
-   sudo mv /home/student/ledctl.py /usr/local/bin/ledctl.py
+   sudo mv ./ledctl.py /usr/local/bin/ledctl.py
 ```
    2. Change ownership to root:
 ```   
