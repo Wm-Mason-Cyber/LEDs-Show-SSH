@@ -1,21 +1,37 @@
 #!/bin/bash
 
-# Read the file line by line
-while IFS= read -r fullname; do
-    # Skip empty lines
-    [[ -z "$fullname" ]] && continue
+# Clear or initialize log file
+> student_logins.txt
 
-    # Convert full name to lowercase and remove spaces for the username
-    username=$(echo "$fullname" | tr '[:upper:]' '[:lower:]' | tr -d ' ')
+echo "========================================" >> student_logins.txt
+echo "    STUDENT SSH LOGIN CREDENTIALS       " >> student_logins.txt
+echo "========================================" >> student_logins.txt
+echo "" >> student_logins.txt
 
-    # Create the password by adding 'pass' to the username
-    password="${username}pass"
+# Read students.csv using comma delimiter, skipping the header line
+{
+    read -r # Skip CSV header
+    while IFS=',' read -r username password first_name last_name period student_id grade_level; do
+        # Skip empty lines
+        [[ -z "$username" ]] && continue
 
-    # Create user and add to hardware groups (gpio, i2c, spi)
-    useradd -m -s /bin/bash -G gpio,i2c,spi -c "$fullname" "$username"
+        fullname="$first_name $last_name"
 
-    # Set the simple password
-    echo "$username:$password" | chpasswd
+        # 1. Create user with full name and assign to gpio, i2c, spi groups
+        useradd -m -s /bin/bash -G gpio,i2c,spi -c "$fullname" "$username"
 
-    echo "Created: $username (Password: $password)"
-done < students.csv
+        # 2. Set password from the CSV file
+        echo "$username:$password" | chpasswd
+
+        # 3. Create shortcut link to ledctl.py in student home directory
+        ln -s /usr/local/bin/ledctl.py /home/"$username"/ledctl.py
+
+        # 4. Save login details to output log
+        echo "$fullname (Period $period) -> Username: $username | Password: $password" >> student_logins.txt
+
+        echo "Created: $username"
+    done
+} < students.csv
+
+echo "" >> student_logins.txt
+echo "Done! All logins saved to student_logins.txt"
